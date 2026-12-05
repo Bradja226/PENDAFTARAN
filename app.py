@@ -160,6 +160,9 @@ def halaman_daftar():
     wa = c3.text_input("Nomor WhatsApp", placeholder="08xxxxxxxxxx")
     paket = st.radio("Paket", list(PAKET), key="paket")
     jumlah = PAKET[paket]
+    if paket.startswith("Rp50.000"):
+        st.info("Paket ini **tidak ada batasan pilihan prodi** dan kamu bisa **request terus sampai hari H SNBP**. "
+                "Isi 3 pilihan awal di bawah, request berikutnya bisa disampaikan setelahnya.")
     if paket == GRATIS:
         st.info(SYARAT_GRATIS)
     else:
