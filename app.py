@@ -113,7 +113,9 @@ def blok_prodi(n, kampus, prodi):
 
     if mapel:
         st.info(f"Prodi ini memakai **{len(mapel)} mapel pendukung**: " + ", ".join(mapel)
-                + ". Isi nilai rata-rata rapor tiap mapel (0-100). " + KET_TEMPLATE)
+                + ". Isi nilai rata-rata rapor tiap mapel (0-100). " + KET_TEMPLATE
+                + "\n\n**Jika ada salah satu atau dua mapel yang tidak kamu punya, isi dengan 0. "
+                "Minimal harus ada 1 mapel yang kamu punya (nilainya bukan 0).**")
     nilai = []
     kolom = st.columns(max(1, len(mapel)))
     for i, m in enumerate(mapel):
@@ -235,6 +237,8 @@ def halaman_daftar():
         for i, p in enumerate(pilihan, 1):
             if any(v is None for v in p["nilai"]) or p["alumni_ptn"] is None or p["alumni_jur"] is None:
                 salah.append(f"Pilihan {i}: semua nilai mapel pendukung dan data alumni wajib diisi.")
+            elif p["nilai"] and all(v == 0 for v in p["nilai"]):
+                salah.append(f"Pilihan {i}: minimal 1 mapel pendukung harus punya nilai (bukan 0).")
         if salah:
             for s in salah:
                 st.error(s)
