@@ -158,7 +158,7 @@ def halaman_daftar():
     kampus, prodi = load()
     st.title(JUDUL)
     st.caption("Isi data jujur sesuai dokumen resmi (rapor dan data sekolah). Hasil berupa proyeksi berdasarkan data historis, "
-               "bukan jaminan diterima. Analisis maksimal 1x24 jam setelah pembayaran dikonfirmasi.")
+               "bukan jaminan diterima.")
 
     st.subheader("Data diri dan paket")
     c1, c2, c3 = st.columns(3)
