@@ -162,6 +162,14 @@ def halaman_daftar():
     jumlah = PAKET[paket]
     if paket == GRATIS:
         st.info(SYARAT_GRATIS)
+    else:
+        nominal = paket.split(":")[0]
+        q1, q2 = st.columns([1, 2])
+        q1.image(str(BASE / "qris.jpg"), caption="QRIS a.n. BRADJA PUTRA JAJULI")
+        q2.markdown(f"#### Pembayaran lewat QRIS\nTotal yang dibayar: **{nominal}**\n\n"
+                    "1. Buka aplikasi e-wallet atau mobile banking, lalu pilih **Scan/QRIS**.\n"
+                    "2. Scan kode di samping dan masukkan nominal sesuai paket.\n"
+                    "3. Simpan tangkapan layar bukti pembayaran, lalu unggah di kolom bawah.")
     bukti = st.file_uploader("Bukti syarat paket gratis" if paket == GRATIS else "Bukti pembayaran",
                              type=["png", "jpg", "jpeg", "pdf"], accept_multiple_files=False)
 
