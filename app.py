@@ -1,7 +1,6 @@
 """Formulir Rasionalisasi & Pemetaan Peluang SNBP 2027 (pengganti Google Form).
 Jalankan:  streamlit run app.py
 Pengaturan (environment variable atau .streamlit/secrets.toml):
-  ADMIN_WA        nomor WhatsApp admin, format 628xxxxxxxxxx
   ADMIN_PASSWORD  password halaman admin (kosong = halaman admin nonaktif)
 """
 import base64
@@ -12,7 +11,6 @@ import sqlite3
 import urllib.request
 from datetime import datetime
 from pathlib import Path
-from urllib.parse import quote
 
 import pandas as pd
 import streamlit as st
@@ -30,6 +28,7 @@ PAKET = {
     "Rp50.000: Semua request sampai hari SNBP": 3,
     "Gratis Bersyarat (Paket 10k)": 1,
 }
+LINK_GRUP = "https://chat.whatsapp.com/DcEPo4kB6fkFysqqwxJbW2?s=cl&p=a&iam=2"
 GRATIS = "Gratis Bersyarat (Paket 10k)"
 SYARAT_GRATIS = ("Syarat paket gratis: (1) follow Instagram dan TikTok, (2) tag 3 teman di komentar postingan Instagram, "
                  "(3) repost postingan Instagram. Unggah satu tangkapan layar sebagai bukti.")
@@ -227,13 +226,10 @@ def halaman_daftar():
                           "rapor": float(rapor), "jumlah_siswa": int(siswa), "status_eligible": status_el,
                           "peringkat": int(peringkat), "npsn": (sk or {}).get("npsn"),
                           "nama_sekolah": (sk or {}).get("nama"), "kuota_eligible": (sk or {}).get("kuota")}, pilihan, bukti)
-            st.session_state["pesan"] = (
-                f"Halo, saya sudah mengisi formulir rasionalisasi SNBP 2027 (No. {pid}).\nNama: {nama.strip()}\nPaket: {paket}\n"
-                + "\n".join(f"Pilihan {i}: {p['prodi']} ({p['jenjang']}) - {p['ptn']}" for i, p in enumerate(pilihan, 1)))
-            st.success(f"Pendaftaran terkirim (No. {pid}). Terima kasih!")
-    if "pesan" in st.session_state:
-        st.link_button("Konfirmasi lewat WhatsApp admin",
-                       f"https://wa.me/{setting('ADMIN_WA', '628xxxxxxxxxx')}?text={quote(st.session_state['pesan'])}")
+            st.session_state["terkirim"] = pid
+            st.success(f"Pendaftaran terkirim (No. {pid}). Terima kasih! Gabung grup WhatsApp di bawah untuk info selanjutnya.")
+    if st.session_state.get("terkirim"):
+        st.link_button("Gabung grup WhatsApp", LINK_GRUP, type="primary")
 
 
 def halaman_admin():
