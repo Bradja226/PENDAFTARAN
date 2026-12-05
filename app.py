@@ -28,10 +28,15 @@ PAKET = {
     "Rp50.000: Semua request sampai hari SNBP": 3,
     "Gratis Bersyarat (Paket 10k)": 1,
 }
+LINK_TEMPLATE = "https://docs.google.com/spreadsheets/d/1-Y03kdq5HnNuDlo3nREDBIBJsATiOEu9zAmiyq1bdZ0/edit?usp=sharing"
+LINK_IG = "https://www.instagram.com/bradjaputra.j"
+LINK_TIKTOK = "https://www.tiktok.com/@jajaaa226?_r=1&_t=ZS-9BxsmI1aATt"
+KET_TEMPLATE = f"Jika belum menghitung, bisa menggunakan [template ini]({LINK_TEMPLATE})."
 LINK_GRUP = "https://chat.whatsapp.com/DcEPo4kB6fkFysqqwxJbW2?s=cl&p=a&iam=2"
 GRATIS = "Gratis Bersyarat (Paket 10k)"
-SYARAT_GRATIS = ("Syarat paket gratis: (1) follow Instagram dan TikTok, (2) tag 3 teman di komentar postingan Instagram, "
-                 "(3) repost postingan Instagram. Unggah satu tangkapan layar sebagai bukti.")
+SYARAT_GRATIS = (f"Syarat paket gratis: (1) follow [Instagram]({LINK_IG}) dan [TikTok]({LINK_TIKTOK}), "
+                 "(2) tag 3 teman di komentar postingan Instagram, (3) repost postingan Instagram. "
+                 "Unggah satu tangkapan layar sebagai bukti.")
 MAPEL_COLS = ["Mapel Pendukung 1", "Mapel Pendukung 2", "Mapel Pendukung 3"]
 
 
@@ -108,7 +113,7 @@ def blok_prodi(n, kampus, prodi):
 
     if mapel:
         st.info(f"Prodi ini memakai **{len(mapel)} mapel pendukung**: " + ", ".join(mapel)
-                + ". Isi nilai rata-rata rapor tiap mapel (0-100).")
+                + ". Isi nilai rata-rata rapor tiap mapel (0-100). " + KET_TEMPLATE)
     nilai = []
     kolom = st.columns(max(1, len(mapel)))
     for i, m in enumerate(mapel):
@@ -203,6 +208,7 @@ def halaman_daftar():
     status_el = d3.selectbox("Status eligible sekolah", ["Sudah ada (sampai semester 4)", "Belum ada"])
     peringkat = d4.number_input("Peringkat eligible", 1, 100000, value=None,
                                 help="Jika belum ada, isi perkiraan.", placeholder="mis. 12")
+    st.caption("Nilai rata-rata rapor: "+KET_TEMPLATE)
 
     st.subheader(f"Pilihan program studi ({jumlah} prodi)")
     kolom = st.columns(jumlah)
