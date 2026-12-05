@@ -4,9 +4,12 @@ Pengaturan (environment variable atau .streamlit/secrets.toml):
   ADMIN_WA        nomor WhatsApp admin, format 628xxxxxxxxxx
   ADMIN_PASSWORD  password halaman admin (kosong = halaman admin nonaktif)
 """
+import base64
+import json
 import os
 import re
 import sqlite3
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 from urllib.parse import quote
@@ -47,6 +50,27 @@ def load():
     return pd.read_csv(BASE / "kampus.csv"), pd.read_csv(BASE / "data_prodi.csv")
 
 
+SNPMB_DETAIL = "https://snpmb.id/ajax/id:{npsn}/master:3"
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def cari_sekolah(npsn: str):
+    """Ambil data kuota sekolah langsung dari SNPMB berdasarkan NPSN. Mengembalikan dict atau None."""
+    req = urllib.request.Request(SNPMB_DETAIL.format(npsn=npsn), headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=15) as r:
+        teks = r.read().decode("utf-8", "ignore").strip().strip('"')
+    try:
+        data = json.loads(base64.b64decode(teks).decode("utf-8"))
+    except Exception:  # noqa: BLE001
+        data = json.loads(teks)
+    if not data.get("npsn"):
+        return None
+    umum = lambda k: next(iter(data.get(k, {}).values()), None) if isinstance(data.get(k), dict) else data.get(k)  # noqa: E731
+    return {"nama": data.get("nama sekolah", ""), "npsn": data["npsn"], "akreditasi": data.get("akreditasi", ""),
+            "persen": data.get("persen kuota", ""), "siswa": int(umum("jumlah total siswa") or 0),
+            "kuota": int(umum("kuota siswa") or 0)}
+
+
 def db():
     con = sqlite3.connect(DB)
     con.executescript("""
@@ -58,6 +82,11 @@ def db():
         mapel1 TEXT, nilai1 REAL, mapel2 TEXT, nilai2 REAL, mapel3 TEXT, nilai3 REAL,
         alumni_ptn INTEGER, alumni_jurusan INTEGER, keketatan_prodi REAL, keketatan_kampus REAL);
     """)
+    for kol, tipe in (("npsn", "TEXT"), ("nama_sekolah", "TEXT"), ("kuota_eligible", "INTEGER")):
+        try:
+            con.execute(f"ALTER TABLE pendaftar ADD COLUMN {kol} {tipe}")
+        except sqlite3.OperationalError:
+            pass
     return con
 
 
@@ -102,10 +131,12 @@ def simpan(data, pilihan, bukti):
         nama_file = f"{datetime.now():%Y%m%d%H%M%S}_{re.sub(r'[^A-Za-z0-9._-]', '_', bukti.name)}"
         (UPLOADS / nama_file).write_bytes(bukti.getbuffer())
     with db() as con:
-        cur = con.execute("""INSERT INTO pendaftar(waktu,email,nama,wa,paket,bukti,rapor,jumlah_siswa,status_eligible,peringkat)
-            VALUES(?,?,?,?,?,?,?,?,?,?)""", (datetime.now().strftime("%Y-%m-%d %H:%M"), data["email"], data["nama"],
-                                             data["wa"], data["paket"], nama_file, data["rapor"], data["jumlah_siswa"],
-                                             data["status_eligible"], data["peringkat"]))
+        cur = con.execute("""INSERT INTO pendaftar(waktu,email,nama,wa,paket,bukti,rapor,jumlah_siswa,status_eligible,peringkat,
+            npsn,nama_sekolah,kuota_eligible) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                          (datetime.now().strftime("%Y-%m-%d %H:%M"), data["email"], data["nama"],
+                           data["wa"], data["paket"], nama_file, data["rapor"], data["jumlah_siswa"],
+                           data["status_eligible"], data["peringkat"], data.get("npsn"), data.get("nama_sekolah"),
+                           data.get("kuota_eligible")))
         pid = cur.lastrowid
         for i, p in enumerate(pilihan, 1):
             m = p["mapel"] + [None] * 3
@@ -136,9 +167,29 @@ def halaman_daftar():
                              type=["png", "jpg", "jpeg", "pdf"], accept_multiple_files=False)
 
     st.subheader("Data sekolah")
+    n1, n2 = st.columns([3, 1])
+    npsn = n1.text_input("NPSN sekolah", placeholder="mis. 10648868", help="Isi NPSN lalu klik Cari. Data kuota diambil dari SNPMB.")
+    n2.write("")
+    n2.write("")
+    if n2.button("Cari sekolah"):
+        try:
+            hasil = cari_sekolah(re.sub(r"\D", "", npsn))
+            if hasil:
+                st.session_state["sekolah"] = hasil
+                st.session_state["siswa"] = hasil["siswa"]
+            else:
+                st.session_state.pop("sekolah", None)
+                st.warning("NPSN tidak ditemukan. Isi banyak siswa secara manual.")
+        except Exception as e:  # noqa: BLE001
+            st.session_state.pop("sekolah", None)
+            st.warning(f"Data SNPMB tidak dapat diambil ({type(e).__name__}). Isi banyak siswa secara manual.")
+    sk = st.session_state.get("sekolah")
+    if sk:
+        st.success(f"{sk['nama']} · NPSN {sk['npsn']} · Akreditasi {sk['akreditasi']} · Jumlah siswa {sk['siswa']} · "
+                   f"Kuota eligible {sk['kuota']} ({sk['persen']})")
     d1, d2, d3, d4 = st.columns(4)
     rapor = d1.number_input("Nilai rata-rata rapor", 0.0, 100.0, value=None, step=0.01, placeholder="mis. 86.5")
-    siswa = d2.number_input("Banyak siswa sekolah (kuota eligible)", 1, 100000, value=None, placeholder="mis. 230")
+    siswa = d2.number_input("Banyak siswa sekolah", 1, 100000, value=None, placeholder="mis. 230", key="siswa")
     status_el = d3.selectbox("Status eligible sekolah", ["Sudah ada (sampai semester 4)", "Belum ada"])
     peringkat = d4.number_input("Peringkat eligible", 1, 100000, value=None,
                                 help="Jika belum ada, isi perkiraan.", placeholder="mis. 12")
@@ -174,7 +225,8 @@ def halaman_daftar():
         else:
             pid = simpan({"email": email.strip(), "nama": nama.strip(), "wa": wa_bersih, "paket": paket,
                           "rapor": float(rapor), "jumlah_siswa": int(siswa), "status_eligible": status_el,
-                          "peringkat": int(peringkat)}, pilihan, bukti)
+                          "peringkat": int(peringkat), "npsn": (sk or {}).get("npsn"),
+                          "nama_sekolah": (sk or {}).get("nama"), "kuota_eligible": (sk or {}).get("kuota")}, pilihan, bukti)
             st.session_state["pesan"] = (
                 f"Halo, saya sudah mengisi formulir rasionalisasi SNBP 2027 (No. {pid}).\nNama: {nama.strip()}\nPaket: {paket}\n"
                 + "\n".join(f"Pilihan {i}: {p['prodi']} ({p['jenjang']}) - {p['ptn']}" for i, p in enumerate(pilihan, 1)))
