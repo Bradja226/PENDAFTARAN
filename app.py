@@ -23,8 +23,8 @@ JUDUL = "Formulir Rasionalisasi & Pemetaan Peluang SNBP 2027"
 # Paket -> jumlah prodi yang diisi. Paket Rp50.000 ("semua request") diisi sampai 3 prodi; ubah jika perlu.
 PAKET = {
     "Rp10.000: 1 prodi + rekomendasi prodi lain di PTN yang sama": 1,
-    "Rp21.000: 2 prodi + rekomendasi prodi lain di 2 PTN yang sama": 2,
-    "Rp30.000: 3 prodi + rekomendasi prodi lain di 3 PTN yang sama": 3,
+    "Rp21.000: 2 prodi beda PTN + rekomendasi prodi lain di 2 PTN yang sama": 2,
+    "Rp30.000: 3 prodi beda PTN + rekomendasi prodi lain di 3 PTN yang sama": 3,
     "Rp50.000: Semua request sampai hari SNBP": 3,
     "Gratis Bersyarat (Paket 10k)": 1,
 }
