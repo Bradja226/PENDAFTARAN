@@ -23,8 +23,8 @@ JUDUL = "Formulir Rasionalisasi & Pemetaan Peluang SNBP 2027"
 # Paket -> jumlah prodi yang diisi. Paket Rp50.000 ("semua request") diisi sampai 3 prodi; ubah jika perlu.
 PAKET = {
     "Rp10.000: 1 prodi + rekomendasi prodi lain di PTN yang sama": 1,
-    "Rp21.000: 2 prodi beda PTN + rekomendasi prodi lain di 2 PTN yang sama": 2,
-    "Rp30.000: 3 prodi beda PTN + rekomendasi prodi lain di 3 PTN yang sama": 3,
+    "Rp21.000: 2 prodi + rekomendasi prodi lain di 2 PTN yang sama": 2,
+    "Rp30.000: 3 prodi + rekomendasi prodi lain di 3 PTN yang sama": 3,
     "Rp50.000: Semua request sampai hari SNBP": 3,
     "Gratis Bersyarat (Paket 10k)": 1,
 }
@@ -158,7 +158,7 @@ def halaman_daftar():
     kampus, prodi = load()
     st.title(JUDUL)
     st.caption("Isi data jujur sesuai dokumen resmi (rapor dan data sekolah). Hasil berupa proyeksi berdasarkan data historis, "
-               "bukan jaminan diterima.")
+               "bukan jaminan diterima. Analisis maksimal 1x24 jam setelah pembayaran dikonfirmasi.")
 
     st.subheader("Data diri dan paket")
     c1, c2, c3 = st.columns(3)
@@ -253,6 +253,15 @@ def halaman_daftar():
         st.link_button("Gabung grup WhatsApp", LINK_GRUP, type="primary")
 
 
+REKAP_SQL = """
+SELECT p.id AS pendaftar_id, p.waktu, p.nama, p.email, p.wa, p.paket, p.status,
+       p.npsn, p.nama_sekolah, p.kuota_eligible, p.rapor, p.jumlah_siswa, p.status_eligible, p.peringkat, p.bukti,
+       l.urutan, l.ptn, l.prodi, l.jenjang, l.mapel1, l.nilai1, l.mapel2, l.nilai2, l.mapel3, l.nilai3,
+       l.alumni_ptn, l.alumni_jurusan, l.keketatan_prodi, l.keketatan_kampus
+FROM pendaftar p LEFT JOIN pilihan l ON l.pendaftar_id = p.id
+ORDER BY p.id DESC, l.urutan"""
+
+
 def halaman_admin():
     st.title("Admin pendaftar")
     pw = setting("ADMIN_PASSWORD")
@@ -262,24 +271,33 @@ def halaman_admin():
     if st.text_input("Password", type="password") != pw:
         return
     with db() as con:
-        daftar = pd.read_sql("SELECT * FROM pendaftar ORDER BY id DESC", con)
-        pil = pd.read_sql("SELECT * FROM pilihan ORDER BY pendaftar_id DESC, urutan", con)
-    st.metric("Total pendaftar", len(daftar))
-    editan = st.data_editor(daftar, hide_index=True, use_container_width=True,
-                            disabled=[c for c in daftar.columns if c != "status"],
-                            column_config={"status": st.column_config.SelectboxColumn(options=["Baru", "Dibayar", "Diproses", "Selesai"])})
+        rekap = pd.read_sql(REKAP_SQL, con)
+    daftar = rekap.drop_duplicates("pendaftar_id")
+    c1, c2 = st.columns(2)
+    c1.metric("Total pendaftar", len(daftar))
+    c2.metric("Total pilihan prodi", int(rekap["urutan"].notna().sum()))
+
+    st.subheader("Rekap lengkap (data diri, sekolah, dan pilihan prodi)")
+    st.caption("Satu baris = satu pilihan prodi. Data diri dan sekolah pendaftar diulang di setiap barisnya.")
+    st.dataframe(rekap, hide_index=True, use_container_width=True)
+    st.download_button("Unduh rekap lengkap (CSV)", rekap.to_csv(index=False).encode("utf-8-sig"),
+                       "rekap_pendaftar.csv", "text/csv", type="primary")
+
+    st.subheader("Status pendaftar")
+    tabel = daftar[["pendaftar_id", "nama", "paket", "status"]]
+    editan = st.data_editor(tabel, hide_index=True, use_container_width=True,
+                            disabled=["pendaftar_id", "nama", "paket"],
+                            column_config={"status": st.column_config.SelectboxColumn(
+                                options=["Baru", "Dibayar", "Diproses", "Selesai"])})
     if st.button("Simpan status"):
         with db() as con:
             for _, r in editan.iterrows():
-                con.execute("UPDATE pendaftar SET status=? WHERE id=?", (r["status"], int(r["id"])))
+                con.execute("UPDATE pendaftar SET status=? WHERE id=?", (r["status"], int(r["pendaftar_id"])))
         st.success("Status disimpan.")
-    st.subheader("Pilihan prodi")
-    st.dataframe(pil, hide_index=True, use_container_width=True)
-    gabung = daftar.merge(pil, left_on="id", right_on="pendaftar_id", suffixes=("", "_pilihan"))
-    st.download_button("Unduh semua data (CSV)", gabung.to_csv(index=False).encode("utf-8"), "pendaftar_lengkap.csv", "text/csv")
+
     if len(daftar):
-        pid = st.selectbox("Lihat bukti pendaftar No.", daftar["id"])
-        f = daftar.loc[daftar["id"] == pid, "bukti"].iloc[0]
+        pid = st.selectbox("Lihat bukti pendaftar No.", daftar["pendaftar_id"])
+        f = daftar.loc[daftar["pendaftar_id"] == pid, "bukti"].iloc[0]
         p = UPLOADS / f if f else None
         if p and p.exists():
             if p.suffix.lower() == ".pdf":
