@@ -1,0 +1,229 @@
+"""Formulir Rasionalisasi & Pemetaan Peluang SNBP 2027 (pengganti Google Form).
+Jalankan:  streamlit run app.py
+Pengaturan (environment variable atau .streamlit/secrets.toml):
+  ADMIN_WA        nomor WhatsApp admin, format 628xxxxxxxxxx
+  ADMIN_PASSWORD  password halaman admin (kosong = halaman admin nonaktif)
+"""
+import os
+import re
+import sqlite3
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import quote
+
+import pandas as pd
+import streamlit as st
+
+BASE = Path(__file__).parent
+DB = BASE / "pendaftaran.db"
+UPLOADS = BASE / "uploads"
+JUDUL = "Formulir Rasionalisasi & Pemetaan Peluang SNBP 2027"
+
+# Paket -> jumlah prodi yang diisi. Paket Rp50.000 ("semua request") diisi sampai 3 prodi; ubah jika perlu.
+PAKET = {
+    "Rp10.000: 1 prodi + rekomendasi prodi lain di PTN yang sama": 1,
+    "Rp21.000: 2 prodi + rekomendasi prodi lain di 2 PTN yang sama": 2,
+    "Rp30.000: 3 prodi + rekomendasi prodi lain di 3 PTN yang sama": 3,
+    "Rp50.000: Semua request sampai hari SNBP": 3,
+    "Gratis Bersyarat (Paket 10k)": 1,
+}
+GRATIS = "Gratis Bersyarat (Paket 10k)"
+SYARAT_GRATIS = ("Syarat paket gratis: (1) follow Instagram dan TikTok, (2) tag 3 teman di komentar postingan Instagram, "
+                 "(3) repost postingan Instagram. Unggah satu tangkapan layar sebagai bukti.")
+MAPEL_COLS = ["Mapel Pendukung 1", "Mapel Pendukung 2", "Mapel Pendukung 3"]
+
+
+def setting(nama, default=""):
+    try:
+        if nama in st.secrets:
+            return str(st.secrets[nama])
+    except Exception:  # noqa: BLE001
+        pass
+    return os.environ.get(nama, default)
+
+
+@st.cache_data
+def load():
+    return pd.read_csv(BASE / "kampus.csv"), pd.read_csv(BASE / "data_prodi.csv")
+
+
+def db():
+    con = sqlite3.connect(DB)
+    con.executescript("""
+    CREATE TABLE IF NOT EXISTS pendaftar(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, waktu TEXT, email TEXT, nama TEXT, wa TEXT, paket TEXT,
+        bukti TEXT, rapor REAL, jumlah_siswa INTEGER, status_eligible TEXT, peringkat INTEGER, status TEXT DEFAULT 'Baru');
+    CREATE TABLE IF NOT EXISTS pilihan(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, pendaftar_id INTEGER, urutan INTEGER, ptn TEXT, prodi TEXT, jenjang TEXT,
+        mapel1 TEXT, nilai1 REAL, mapel2 TEXT, nilai2 REAL, mapel3 TEXT, nilai3 REAL,
+        alumni_ptn INTEGER, alumni_jurusan INTEGER, keketatan_prodi REAL, keketatan_kampus REAL);
+    """)
+    return con
+
+
+def blok_prodi(n, kampus, prodi):
+    """Satu blok isian PTN/prodi. Mapel pendukung otomatis jadi 1-3 sel sesuai data prodi."""
+    st.markdown(f"#### Pilihan {n}")
+    ptn = st.selectbox("Nama PTN", sorted(kampus["ptn"]), key=f"ptn{n}")
+    sub = prodi[prodi["PTN"] == ptn].reset_index(drop=True)
+    labels = (sub["Program Studi"] + " (" + sub["Jenjang"] + ")").tolist()
+    pilih = st.selectbox("Pilihan program studi", labels, key=f"pr{n}_{ptn}")
+    row = sub.iloc[labels.index(pilih)]
+
+    mapel = [str(row[c]) for c in MAPEL_COLS if pd.notna(row[c])]
+    kk = float(kampus.loc[kampus["ptn"] == ptn, "keketatan_kampus"].iloc[0])
+    kp = row["Keketatan 2025 (%)"]
+    info = f"Daya tampung 2026: {int(row['Daya Tampung 2026'])}"
+    if pd.notna(kp):
+        info += f" · Keketatan prodi 2025: {kp:.2f}%"
+    st.caption(info + f" · Keketatan kampus: {kk:.2f}%")
+
+    if mapel:
+        st.info(f"Prodi ini memakai **{len(mapel)} mapel pendukung**: " + ", ".join(mapel)
+                + ". Isi nilai rata-rata rapor tiap mapel (0-100).")
+    nilai = []
+    kolom = st.columns(max(1, len(mapel)))
+    for i, m in enumerate(mapel):
+        nilai.append(kolom[i].number_input(f"Nilai {m}", 0.0, 100.0, value=None, step=0.01, placeholder="mis. 90.5",
+                                           key=f"nm{n}_{ptn}_{pilih}_{i}"))
+    c1, c2 = st.columns(2)
+    a1 = c1.number_input("Banyak alumni PTN tahun lalu (semua jalur, semua jurusan)", 0, 100000, value=None,
+                         key=f"ap{n}_{ptn}", placeholder="mis. 25")
+    a2 = c2.number_input("Banyak alumni jurusan di PTN tahun lalu (semua jalur)", 0, 100000, value=None,
+                         key=f"aj{n}_{ptn}_{pilih}", placeholder="mis. 2")
+    return {"ptn": ptn, "prodi": row["Program Studi"], "jenjang": row["Jenjang"], "mapel": mapel, "nilai": nilai,
+            "alumni_ptn": a1, "alumni_jur": a2, "kp": None if pd.isna(kp) else float(kp), "kk": kk}
+
+
+def simpan(data, pilihan, bukti):
+    UPLOADS.mkdir(exist_ok=True)
+    nama_file = ""
+    if bukti is not None:
+        nama_file = f"{datetime.now():%Y%m%d%H%M%S}_{re.sub(r'[^A-Za-z0-9._-]', '_', bukti.name)}"
+        (UPLOADS / nama_file).write_bytes(bukti.getbuffer())
+    with db() as con:
+        cur = con.execute("""INSERT INTO pendaftar(waktu,email,nama,wa,paket,bukti,rapor,jumlah_siswa,status_eligible,peringkat)
+            VALUES(?,?,?,?,?,?,?,?,?,?)""", (datetime.now().strftime("%Y-%m-%d %H:%M"), data["email"], data["nama"],
+                                             data["wa"], data["paket"], nama_file, data["rapor"], data["jumlah_siswa"],
+                                             data["status_eligible"], data["peringkat"]))
+        pid = cur.lastrowid
+        for i, p in enumerate(pilihan, 1):
+            m = p["mapel"] + [None] * 3
+            v = p["nilai"] + [None] * 3
+            con.execute("""INSERT INTO pilihan(pendaftar_id,urutan,ptn,prodi,jenjang,mapel1,nilai1,mapel2,nilai2,mapel3,nilai3,
+                alumni_ptn,alumni_jurusan,keketatan_prodi,keketatan_kampus) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                        (pid, i, p["ptn"], p["prodi"], p["jenjang"], m[0], v[0], m[1], v[1], m[2], v[2],
+                         p["alumni_ptn"], p["alumni_jur"], p["kp"], p["kk"]))
+    return pid
+
+
+def halaman_daftar():
+    kampus, prodi = load()
+    st.title(JUDUL)
+    st.caption("Isi data jujur sesuai dokumen resmi (rapor dan data sekolah). Hasil berupa proyeksi berdasarkan data historis, "
+               "bukan jaminan diterima. Analisis maksimal 1x24 jam setelah pembayaran dikonfirmasi.")
+
+    st.subheader("Data diri dan paket")
+    c1, c2, c3 = st.columns(3)
+    email = c1.text_input("Email")
+    nama = c2.text_input("Nama")
+    wa = c3.text_input("Nomor WhatsApp", placeholder="08xxxxxxxxxx")
+    paket = st.radio("Paket", list(PAKET), key="paket")
+    jumlah = PAKET[paket]
+    if paket == GRATIS:
+        st.info(SYARAT_GRATIS)
+    bukti = st.file_uploader("Bukti syarat paket gratis" if paket == GRATIS else "Bukti pembayaran",
+                             type=["png", "jpg", "jpeg", "pdf"], accept_multiple_files=False)
+
+    st.subheader("Data sekolah")
+    d1, d2, d3, d4 = st.columns(4)
+    rapor = d1.number_input("Nilai rata-rata rapor", 0.0, 100.0, value=None, step=0.01, placeholder="mis. 86.5")
+    siswa = d2.number_input("Banyak siswa sekolah (kuota eligible)", 1, 100000, value=None, placeholder="mis. 230")
+    status_el = d3.selectbox("Status eligible sekolah", ["Sudah ada (sampai semester 4)", "Belum ada"])
+    peringkat = d4.number_input("Peringkat eligible", 1, 100000, value=None,
+                                help="Jika belum ada, isi perkiraan.", placeholder="mis. 12")
+
+    st.subheader(f"Pilihan program studi ({jumlah} prodi)")
+    kolom = st.columns(jumlah)
+    pilihan = []
+    for i in range(jumlah):
+        with kolom[i]:
+            pilihan.append(blok_prodi(i + 1, kampus, prodi))
+
+    if st.button("Kirim pendaftaran", type="primary"):
+        wa_bersih = "".join(ch for ch in wa if ch.isdigit())
+        salah = []
+        if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email.strip()):
+            salah.append("Email tidak valid.")
+        if not nama.strip():
+            salah.append("Nama wajib diisi.")
+        if len(wa_bersih) < 9:
+            salah.append("Nomor WhatsApp tidak valid.")
+        if bukti is None:
+            salah.append("Bukti wajib diunggah.")
+        if rapor is None or siswa is None or peringkat is None:
+            salah.append("Nilai rapor, banyak siswa, dan peringkat eligible wajib diisi.")
+        elif peringkat > siswa:
+            salah.append("Peringkat tidak boleh lebih besar dari banyak siswa.")
+        for i, p in enumerate(pilihan, 1):
+            if any(v is None for v in p["nilai"]) or p["alumni_ptn"] is None or p["alumni_jur"] is None:
+                salah.append(f"Pilihan {i}: semua nilai mapel pendukung dan data alumni wajib diisi.")
+        if salah:
+            for s in salah:
+                st.error(s)
+        else:
+            pid = simpan({"email": email.strip(), "nama": nama.strip(), "wa": wa_bersih, "paket": paket,
+                          "rapor": float(rapor), "jumlah_siswa": int(siswa), "status_eligible": status_el,
+                          "peringkat": int(peringkat)}, pilihan, bukti)
+            st.session_state["pesan"] = (
+                f"Halo, saya sudah mengisi formulir rasionalisasi SNBP 2027 (No. {pid}).\nNama: {nama.strip()}\nPaket: {paket}\n"
+                + "\n".join(f"Pilihan {i}: {p['prodi']} ({p['jenjang']}) - {p['ptn']}" for i, p in enumerate(pilihan, 1)))
+            st.success(f"Pendaftaran terkirim (No. {pid}). Terima kasih!")
+    if "pesan" in st.session_state:
+        st.link_button("Konfirmasi lewat WhatsApp admin",
+                       f"https://wa.me/{setting('ADMIN_WA', '628xxxxxxxxxx')}?text={quote(st.session_state['pesan'])}")
+
+
+def halaman_admin():
+    st.title("Admin pendaftar")
+    pw = setting("ADMIN_PASSWORD")
+    if not pw:
+        st.info("Halaman admin nonaktif. Atur ADMIN_PASSWORD terlebih dahulu.")
+        return
+    if st.text_input("Password", type="password") != pw:
+        return
+    with db() as con:
+        daftar = pd.read_sql("SELECT * FROM pendaftar ORDER BY id DESC", con)
+        pil = pd.read_sql("SELECT * FROM pilihan ORDER BY pendaftar_id DESC, urutan", con)
+    st.metric("Total pendaftar", len(daftar))
+    editan = st.data_editor(daftar, hide_index=True, use_container_width=True,
+                            disabled=[c for c in daftar.columns if c != "status"],
+                            column_config={"status": st.column_config.SelectboxColumn(options=["Baru", "Dibayar", "Diproses", "Selesai"])})
+    if st.button("Simpan status"):
+        with db() as con:
+            for _, r in editan.iterrows():
+                con.execute("UPDATE pendaftar SET status=? WHERE id=?", (r["status"], int(r["id"])))
+        st.success("Status disimpan.")
+    st.subheader("Pilihan prodi")
+    st.dataframe(pil, hide_index=True, use_container_width=True)
+    gabung = daftar.merge(pil, left_on="id", right_on="pendaftar_id", suffixes=("", "_pilihan"))
+    st.download_button("Unduh semua data (CSV)", gabung.to_csv(index=False).encode("utf-8"), "pendaftar_lengkap.csv", "text/csv")
+    if len(daftar):
+        pid = st.selectbox("Lihat bukti pendaftar No.", daftar["id"])
+        f = daftar.loc[daftar["id"] == pid, "bukti"].iloc[0]
+        p = UPLOADS / f if f else None
+        if p and p.exists():
+            if p.suffix.lower() == ".pdf":
+                st.download_button("Unduh bukti (PDF)", p.read_bytes(), p.name)
+            else:
+                st.image(str(p))
+
+
+def main():
+    st.set_page_config(page_title="Rasionalisasi SNBP 2027", layout="wide")
+    st.sidebar.radio("Halaman", ["Pendaftaran", "Admin"], key="hal")
+    (halaman_daftar if st.session_state.get("hal", "Pendaftaran") == "Pendaftaran" else halaman_admin)()
+
+
+if __name__ == "__main__":
+    main()
