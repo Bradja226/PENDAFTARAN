@@ -155,11 +155,41 @@ def simpan(data, pilihan, bukti):
     return pid
 
 
+def contoh_hasil():
+    """Contoh hasil rasionalisasi (data contoh/fiktif) agar calon pendaftar tahu apa yang akan diterima."""
+    f = Path(__file__).parent / "contoh_hasil.json"
+    if not f.exists():
+        return
+    d = json.loads(f.read_text(encoding="utf-8"))
+    with st.expander("👀 Lihat contoh hasil rasionalisasi", expanded=False):
+        st.caption(f"Contoh dengan data fiktif (nilai komposit {d['komposit']:.2f}). Peluang dihitung dari model statistik "
+                   "berdasarkan data historis SNBP, bukan jaminan diterima.")
+        st.markdown("**1. Peluang untuk pilihan prodi kamu**")
+        st.dataframe(pd.DataFrame([{"Pilihan": p["urutan"], "PTN": p["ptn"], "Prodi": f"{p['prodi']} ({p['jenjang']})",
+                                    "Keketatan prodi (%)": p["keketatan_prodi"], "Peluang jika Pilihan 1 (%)": p["p1"],
+                                    "Zona": p["zona1"], "Peluang jika Pilihan 2 (%)": p["p2"], "Zona P2": p["zona2"]}
+                                   for p in d["pilihan"]]), hide_index=True, use_container_width=True)
+        st.markdown("**2. Rekomendasi prodi lain di PTN yang sama (sesuai mapel pendukungmu)**")
+        for p in d["pilihan"]:
+            with st.expander(f"Untuk pilihan {p['urutan']}: {p['prodi']} - {p['ptn']}"):
+                if not p["rekomendasi"]:
+                    st.write("Tidak ada prodi lain yang cocok pada zona peluang baik atau kompetitif.")
+                    continue
+                t = pd.DataFrame(p["rekomendasi"])
+                for kel, g in t.groupby("kelompok", sort=False):
+                    st.markdown(f"*Kelompok mapel: {kel}*")
+                    st.dataframe(g[["prodi", "jenjang", "p1", "zona"]].rename(columns={
+                        "prodi": "Prodi", "jenjang": "Jenjang", "p1": "Peluang jika Pilihan 1 (%)", "zona": "Zona"}),
+                        hide_index=True, use_container_width=True)
+        st.caption("Hasil asli kamu diberikan lewat tautan pribadi setelah pembayaran dikonfirmasi.")
+
+
 def halaman_daftar():
     kampus, prodi = load()
     st.title(JUDUL)
     st.caption("Isi data jujur sesuai dokumen resmi (rapor dan data sekolah). Hasil berupa proyeksi berdasarkan data historis, "
                "bukan jaminan diterima. Analisis maksimal 1x24 jam setelah pembayaran dikonfirmasi.")
+    contoh_hasil()
 
     st.subheader("Data diri dan paket")
     c1, c2, c3 = st.columns(3)

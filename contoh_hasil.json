@@ -1,0 +1,197 @@
+{
+ "komposit": 27.4344,
+ "pilihan": [
+  {
+   "urutan": 1,
+   "ptn": "INSTITUT PERTANIAN BOGOR",
+   "prodi": "BIOKIMIA",
+   "jenjang": "Sarjana",
+   "mapel": {
+    "Biologi": 90,
+    "Kimia": 92.0
+   },
+   "alumni_ptn": 20,
+   "alumni_jurusan": 1,
+   "keketatan_prodi": 11.09,
+   "p1": 48.3,
+   "zona1": "PELUANG BAIK",
+   "p2": 25.96,
+   "zona2": "KOMPETITIF",
+   "rekomendasi": [
+    {
+     "kelompok": "Biologi",
+     "prodi": "TEKNOLOGI DAN MANAJEMEN PERIKANAN TANGKAP (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 59.35,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Biologi",
+     "prodi": "TEKNOLOGI DAN MANAJEMEN PEMBENIHAN IKAN (Sarjana Terapan)",
+     "jenjang": "Sarjana Terapan",
+     "p1": 55.75,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Biologi",
+     "prodi": "TEKNOLOGI DAN MANAJEMEN PERIKANAN BUDIDAYA (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 53.9,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Biologi",
+     "prodi": "TEKNOLOGI DAN MANAJEMEN PEMBENIHAN IKAN (KAMPUS SUKABUMI) (Sarjana Terapan)",
+     "jenjang": "Sarjana Terapan",
+     "p1": 47.55,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Kimia",
+     "prodi": "ANALISIS KIMIA (Sarjana Terapan)",
+     "jenjang": "Sarjana Terapan",
+     "p1": 44.35,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Kimia",
+     "prodi": "KIMIA (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 43.62,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Gabungan: Biologi + Kimia",
+     "prodi": "TEKNOLOGI HASIL PERAIRAN (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 54.71,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Gabungan: Biologi + Kimia",
+     "prodi": "TEKNOLOGI HASIL HUTAN (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 47.95,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Gabungan: Biologi + Kimia",
+     "prodi": "TEKNOLOGI HASIL TERNAK (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 46.29,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Gabungan: Biologi + Kimia",
+     "prodi": "PARAMEDIK VETERINER (Sarjana Terapan)",
+     "jenjang": "Sarjana Terapan",
+     "p1": 43.3,
+     "zona": "PELUANG BAIK"
+    }
+   ]
+  },
+  {
+   "urutan": 2,
+   "ptn": "UNIVERSITAS NEGERI SURABAYA",
+   "prodi": "PENDIDIKAN TEKNIK MESIN",
+   "jenjang": "Sarjana",
+   "mapel": {
+    "Fisika": 92,
+    "Matematika Tingkat Lanjut": 91.0
+   },
+   "alumni_ptn": 4,
+   "alumni_jurusan": 0,
+   "keketatan_prodi": 33.33,
+   "p1": 88.33,
+   "zona1": "PELUANG BAIK",
+   "p2": 73.97,
+   "zona2": "PELUANG BAIK",
+   "rekomendasi": [
+    {
+     "kelompok": "Fisika",
+     "prodi": "PENDIDIKAN FISIKA (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 83.96,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Fisika",
+     "prodi": "FISIKA (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 83.58,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Fisika",
+     "prodi": "GEOFISIKA (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 77.65,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Matematika Tingkat Lanjut",
+     "prodi": "KECERDASAN ARTIFISIAL (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 83.28,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Matematika Tingkat Lanjut",
+     "prodi": "SAINS AKTUARIA (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 83.07,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Matematika Tingkat Lanjut",
+     "prodi": "MANAJEMEN INFORMATIKA (Sarjana Terapan)",
+     "jenjang": "Sarjana Terapan",
+     "p1": 82.7,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Matematika Tingkat Lanjut",
+     "prodi": "PENDIDIKAN TEKNOLOGI INFORMASI (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 79.69,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Gabungan: Fisika + Matematika Tingkat Lanjut",
+     "prodi": "PENDIDIKAN TEKNIK BANGUNAN (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 92.65,
+     "zona": "PELUANG BAIK"
+    },
+    {
+     "kelompok": "Gabungan: Fisika + Matematika Tingkat Lanjut",
+     "prodi": "PENDIDIKAN TEKNIK ELEKTRO (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 90.19,
+     "zona": "PELUANG BAIK"
+    }
+   ]
+  },
+  {
+   "urutan": 3,
+   "ptn": "UNIVERSITAS AIRLANGGA",
+   "prodi": "MANAJEMEN",
+   "jenjang": "Sarjana",
+   "mapel": {
+    "Ekonomi": 89
+   },
+   "alumni_ptn": 1,
+   "alumni_jurusan": 0,
+   "keketatan_prodi": 5.99,
+   "p1": 13.54,
+   "zona1": "SANGAT BERISIKO",
+   "p2": 5.55,
+   "zona2": "SANGAT BERISIKO",
+   "rekomendasi": []
+  }
+ ],
+ "batas": {
+  "aman": 0.32,
+  "kompetitif": 0.218
+ }
+}
