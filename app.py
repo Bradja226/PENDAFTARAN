@@ -169,11 +169,11 @@ def contoh_hasil():
                                     "Keketatan prodi (%)": p["keketatan_prodi"], "Peluang jika Pilihan 1 (%)": p["p1"],
                                     "Zona": p["zona1"], "Peluang jika Pilihan 2 (%)": p["p2"], "Zona P2": p["zona2"]}
                                    for p in d["pilihan"]]), hide_index=True, use_container_width=True)
-        st.markdown("**2. Rekomendasi prodi lain di PTN yang sama (sesuai mapel pendukungmu)**")
+        st.markdown("**2. Rekomendasi prodi lain di PTN yang sama (sesuai mapel pendukungmu, semua zona peluang)**")
         for p in d["pilihan"]:
             with st.expander(f"Untuk pilihan {p['urutan']}: {p['prodi']} - {p['ptn']}"):
                 if not p["rekomendasi"]:
-                    st.write("Tidak ada prodi lain yang cocok pada zona peluang baik atau kompetitif.")
+                    st.write("Tidak ada prodi lain di PTN ini yang cocok dengan mapel pendukungmu.")
                     continue
                 t = pd.DataFrame(p["rekomendasi"])
                 for kel, g in t.groupby("kelompok", sort=False):

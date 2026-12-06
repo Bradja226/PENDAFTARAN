@@ -41,10 +41,10 @@
     },
     {
      "kelompok": "Biologi",
-     "prodi": "TEKNOLOGI DAN MANAJEMEN PEMBENIHAN IKAN (KAMPUS SUKABUMI) (Sarjana Terapan)",
+     "prodi": "TEKNIK DAN MANAJEMEN LINGKUNGAN (Sarjana Terapan)",
      "jenjang": "Sarjana Terapan",
-     "p1": 47.55,
-     "zona": "PELUANG BAIK"
+     "p1": 31.77,
+     "zona": "KOMPETITIF"
     },
     {
      "kelompok": "Kimia",
@@ -83,10 +83,24 @@
     },
     {
      "kelompok": "Gabungan: Biologi + Kimia",
-     "prodi": "PARAMEDIK VETERINER (Sarjana Terapan)",
-     "jenjang": "Sarjana Terapan",
-     "p1": 43.3,
-     "zona": "PELUANG BAIK"
+     "prodi": "SAINS BIOMEDIS (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 27.25,
+     "zona": "KOMPETITIF"
+    },
+    {
+     "kelompok": "Gabungan: Biologi + Kimia",
+     "prodi": "ILMU GIZI (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 25.54,
+     "zona": "KOMPETITIF"
+    },
+    {
+     "kelompok": "Gabungan: Biologi + Kimia",
+     "prodi": "KEDOKTERAN (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 22.54,
+     "zona": "KOMPETITIF"
     }
    ]
   },
@@ -150,13 +164,6 @@
      "zona": "PELUANG BAIK"
     },
     {
-     "kelompok": "Matematika Tingkat Lanjut",
-     "prodi": "PENDIDIKAN TEKNOLOGI INFORMASI (Sarjana)",
-     "jenjang": "Sarjana",
-     "p1": 79.69,
-     "zona": "PELUANG BAIK"
-    },
-    {
      "kelompok": "Gabungan: Fisika + Matematika Tingkat Lanjut",
      "prodi": "PENDIDIKAN TEKNIK BANGUNAN (Sarjana)",
      "jenjang": "Sarjana",
@@ -187,7 +194,29 @@
    "zona1": "SANGAT BERISIKO",
    "p2": 5.55,
    "zona2": "SANGAT BERISIKO",
-   "rekomendasi": []
+   "rekomendasi": [
+    {
+     "kelompok": "Ekonomi",
+     "prodi": "MANAJEMEN PERKANTORAN DIGITAL (Sarjana Terapan)",
+     "jenjang": "Sarjana Terapan",
+     "p1": 21.59,
+     "zona": "SANGAT BERISIKO"
+    },
+    {
+     "kelompok": "Ekonomi",
+     "prodi": "MANAJEMEN PERHOTELAN (Sarjana Terapan)",
+     "jenjang": "Sarjana Terapan",
+     "p1": 18.02,
+     "zona": "SANGAT BERISIKO"
+    },
+    {
+     "kelompok": "Ekonomi",
+     "prodi": "AKUNTANSI (Sarjana)",
+     "jenjang": "Sarjana",
+     "p1": 12.43,
+     "zona": "SANGAT BERISIKO"
+    }
+   ]
   }
  ],
  "batas": {
