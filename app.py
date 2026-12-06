@@ -9,7 +9,8 @@ import os
 import re
 import sqlite3
 import urllib.request
-from datetime import datetime
+from datetime import datetime, date, timedelta
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import pandas as pd
@@ -134,12 +135,12 @@ def simpan(data, pilihan, bukti):
     UPLOADS.mkdir(exist_ok=True)
     nama_file = ""
     if bukti is not None:
-        nama_file = f"{datetime.now():%Y%m%d%H%M%S}_{re.sub(r'[^A-Za-z0-9._-]', '_', bukti.name)}"
+        nama_file = f"{datetime.now(WIB):%Y%m%d%H%M%S}_{re.sub(r'[^A-Za-z0-9._-]', '_', bukti.name)}"
         (UPLOADS / nama_file).write_bytes(bukti.getbuffer())
     with db() as con:
         cur = con.execute("""INSERT INTO pendaftar(waktu,email,nama,wa,paket,bukti,rapor,jumlah_siswa,status_eligible,peringkat,
             npsn,nama_sekolah,kuota_eligible) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                          (datetime.now().strftime("%Y-%m-%d %H:%M"), data["email"], data["nama"],
+                          (datetime.now(WIB).strftime("%Y-%m-%d %H:%M"), data["email"], data["nama"],
                            data["wa"], data["paket"], nama_file, data["rapor"], data["jumlah_siswa"],
                            data["status_eligible"], data["peringkat"], data.get("npsn"), data.get("nama_sekolah"),
                            data.get("kuota_eligible")))
@@ -253,6 +254,8 @@ def halaman_daftar():
         st.link_button("Gabung grup WhatsApp", LINK_GRUP, type="primary")
 
 
+WIB = ZoneInfo("Asia/Jakarta")   # waktu pendaftaran dicatat dalam WIB
+
 REKAP_SQL = """
 SELECT p.id AS pendaftar_id, p.waktu, p.nama, p.email, p.wa, p.paket, p.status,
        p.npsn, p.nama_sekolah, p.kuota_eligible, p.rapor, p.jumlah_siswa, p.status_eligible, p.peringkat, p.bukti,
@@ -272,6 +275,34 @@ def halaman_admin():
         return
     with db() as con:
         rekap = pd.read_sql(REKAP_SQL, con)
+    rekap["_tgl"] = pd.to_datetime(rekap["waktu"], errors="coerce").dt.date
+    hari_ini = datetime.now(WIB).date()
+    st.subheader("Batch (rentang tanggal)")
+    pilih = st.radio("Rentang", ["Semua", "7 hari terakhir", "Minggu ini (Senin–hari ini)", "Pilih tanggal"],
+                     horizontal=True, label_visibility="collapsed")
+    awal_data = rekap["_tgl"].min() if rekap["_tgl"].notna().any() else hari_ini
+    if pilih == "7 hari terakhir":
+        dari, sampai = hari_ini - timedelta(days=6), hari_ini
+    elif pilih.startswith("Minggu ini"):
+        dari, sampai = hari_ini - timedelta(days=hari_ini.weekday()), hari_ini
+    elif pilih == "Pilih tanggal":
+        t = st.date_input("Dari tanggal – sampai tanggal", value=(max(awal_data, hari_ini - timedelta(days=6)), hari_ini))
+        if isinstance(t, (tuple, list)) and len(t) == 2:
+            dari, sampai = t
+        else:
+            st.info("Pilih tanggal akhir.")
+            return
+    else:
+        dari, sampai = None, None
+    status_pil = st.multiselect("Status", ["Baru", "Dibayar", "Diproses", "Selesai"], default=[],
+                                placeholder="Semua status")
+    if dari:
+        rekap = rekap[(rekap["_tgl"] >= dari) & (rekap["_tgl"] <= sampai)]
+        st.caption(f"Menampilkan pendaftar {dari:%d %b %Y} sampai {sampai:%d %b %Y}.")
+    if status_pil:
+        rekap = rekap[rekap["status"].isin(status_pil)]
+    rekap = rekap.drop(columns="_tgl")
+    nama_batch = f"{dari:%Y%m%d}-{sampai:%Y%m%d}" if dari else "semua"
     daftar = rekap.drop_duplicates("pendaftar_id")
     c1, c2 = st.columns(2)
     c1.metric("Total pendaftar", len(daftar))
@@ -281,7 +312,7 @@ def halaman_admin():
     st.caption("Satu baris = satu pilihan prodi. Data diri dan sekolah pendaftar diulang di setiap barisnya.")
     st.dataframe(rekap, hide_index=True, use_container_width=True)
     st.download_button("Unduh rekap lengkap (CSV)", rekap.to_csv(index=False).encode("utf-8-sig"),
-                       "rekap_pendaftar.csv", "text/csv", type="primary")
+                       f"rekap_pendaftar_{nama_batch}.csv", "text/csv", type="primary")
 
     st.subheader("Status pendaftar")
     tabel = daftar[["pendaftar_id", "nama", "paket", "status"]]
