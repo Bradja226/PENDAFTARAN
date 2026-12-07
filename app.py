@@ -24,9 +24,9 @@ JUDUL = "Formulir Rasionalisasi & Pemetaan Peluang SNBP 2027"
 # Paket -> jumlah prodi yang diisi. Paket Rp50.000 ("semua request") diisi sampai 3 prodi; ubah jika perlu.
 PAKET = {
     "Rp10.000: 1 prodi + rekomendasi prodi lain di PTN yang sama": 1,
-    "Rp20.000: 2 prodi + rekomendasi prodi lain di 2 PTN yang sama": 2,
-    "Rp25.000: 3 prodi + rekomendasi prodi lain di 3 PTN yang sama": 3,
-    "Rp35.000: Semua request sampai hari SNBP": 3,
+    "Rp21.000: 2 prodi + rekomendasi prodi lain di 2 PTN yang sama": 2,
+    "Rp30.000: 3 prodi + rekomendasi prodi lain di 3 PTN yang sama": 3,
+    "Rp50.000: Semua request sampai hari SNBP": 3,
     "Gratis Bersyarat (Paket 10k)": 1,
 }
 LINK_TEMPLATE = "https://docs.google.com/spreadsheets/d/1-Y03kdq5HnNuDlo3nREDBIBJsATiOEu9zAmiyq1bdZ0/edit?usp=sharing"
@@ -70,10 +70,16 @@ def cari_sekolah(npsn: str):
         data = json.loads(teks)
     if not data.get("npsn"):
         return None
-    umum = lambda k: next(iter(data.get(k, {}).values()), None) if isinstance(data.get(k), dict) else data.get(k)  # noqa: E731
+    def per_jurusan(k):
+        """Nilai per jurusan: SMA/umum -> {'Umum': n}; SMK -> {nama jurusan: n, ...}."""
+        v = data.get(k)
+        if isinstance(v, dict):
+            return {str(a): int(re.sub(r"\D", "", str(b)) or 0) for a, b in v.items()}
+        return {"Umum": int(re.sub(r"\D", "", str(v or "")) or 0)}
+
+    siswa_per, kuota_per = per_jurusan("jumlah total siswa"), per_jurusan("kuota siswa")
     return {"nama": data.get("nama sekolah", ""), "npsn": data["npsn"], "akreditasi": data.get("akreditasi", ""),
-            "persen": data.get("persen kuota", ""), "siswa": int(umum("jumlah total siswa") or 0),
-            "kuota": int(umum("kuota siswa") or 0)}
+            "persen": data.get("persen kuota", ""), "siswa_per": siswa_per, "kuota_per": kuota_per, "mentah": data}
 
 
 def db():
@@ -87,7 +93,7 @@ def db():
         mapel1 TEXT, nilai1 REAL, mapel2 TEXT, nilai2 REAL, mapel3 TEXT, nilai3 REAL,
         alumni_ptn INTEGER, alumni_jurusan INTEGER, keketatan_prodi REAL, keketatan_kampus REAL);
     """)
-    for kol, tipe in (("npsn", "TEXT"), ("nama_sekolah", "TEXT"), ("kuota_eligible", "INTEGER")):
+    for kol, tipe in (("npsn", "TEXT"), ("nama_sekolah", "TEXT"), ("kuota_eligible", "INTEGER"), ("jurusan_sekolah", "TEXT")):
         try:
             con.execute(f"ALTER TABLE pendaftar ADD COLUMN {kol} {tipe}")
         except sqlite3.OperationalError:
@@ -139,11 +145,11 @@ def simpan(data, pilihan, bukti):
         (UPLOADS / nama_file).write_bytes(bukti.getbuffer())
     with db() as con:
         cur = con.execute("""INSERT INTO pendaftar(waktu,email,nama,wa,paket,bukti,rapor,jumlah_siswa,status_eligible,peringkat,
-            npsn,nama_sekolah,kuota_eligible) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            npsn,nama_sekolah,kuota_eligible,jurusan_sekolah) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                           (datetime.now(WIB).strftime("%Y-%m-%d %H:%M"), data["email"], data["nama"],
                            data["wa"], data["paket"], nama_file, data["rapor"], data["jumlah_siswa"],
                            data["status_eligible"], data["peringkat"], data.get("npsn"), data.get("nama_sekolah"),
-                           data.get("kuota_eligible")))
+                           data.get("kuota_eligible"), data.get("jurusan_sekolah")))
         pid = cur.lastrowid
         for i, p in enumerate(pilihan, 1):
             m = p["mapel"] + [None] * 3
@@ -224,20 +230,33 @@ def halaman_daftar():
             hasil = cari_sekolah(re.sub(r"\D", "", npsn))
             if hasil:
                 st.session_state["sekolah"] = hasil
-                st.session_state["siswa"] = hasil["siswa"]
             else:
                 st.session_state.pop("sekolah", None)
-                st.warning("NPSN tidak ditemukan. Isi banyak siswa secara manual.")
+                st.warning("NPSN tidak ditemukan. Periksa kembali NPSN sekolahmu.")
         except Exception as e:  # noqa: BLE001
             st.session_state.pop("sekolah", None)
-            st.warning(f"Data SNPMB tidak dapat diambil ({type(e).__name__}). Isi banyak siswa secara manual.")
+            st.warning(f"Data SNPMB tidak dapat diambil ({type(e).__name__}). Coba lagi sebentar lagi atau hubungi admin.")
     sk = st.session_state.get("sekolah")
+    jurusan, siswa_sk, kuota_sk = None, None, None
     if sk:
-        st.success(f"{sk['nama']} · NPSN {sk['npsn']} · Akreditasi {sk['akreditasi']} · Jumlah siswa {sk['siswa']} · "
-                   f"Kuota eligible {sk['kuota']} ({sk['persen']})")
+        st.success(f"{sk['nama']} · NPSN {sk['npsn']} · Akreditasi {sk['akreditasi']} · Kuota eligible ({sk['persen']})")
+        opsi = list(sk["siswa_per"])
+        if len(opsi) > 1 or opsi[0] != "Umum":
+            jurusan = st.selectbox("Jurusan kamu", opsi, key="jurusan_sk",
+                                   format_func=lambda j: f"{j} ({sk['siswa_per'][j]} siswa)",
+                                   help="Sekolah ini punya beberapa jurusan. Yang dipakai adalah jumlah siswa di jurusanmu.")
+        else:
+            jurusan = opsi[0]
+        siswa_sk = sk["siswa_per"].get(jurusan)
+        kuota_sk = sk["kuota_per"].get(jurusan)
+        if kuota_sk is None and len(sk["kuota_per"]) == 1:
+            kuota_sk = next(iter(sk["kuota_per"].values()))
+        with st.expander("Data mentah dari SNPMB (untuk pengecekan)"):
+            st.json(sk["mentah"])
     d1, d2, d3, d4 = st.columns(4)
     rapor = d1.number_input("Nilai rata-rata rapor", 0.0, 100.0, value=None, step=0.01, placeholder="mis. 86.5")
-    siswa = d2.number_input("Banyak siswa sekolah", 1, 100000, value=None, placeholder="mis. 230", key="siswa")
+    siswa = d2.number_input("Banyak siswa sekolah", 0, 100000, value=siswa_sk, disabled=True,
+                            placeholder="Cari NPSN dulu", help="Terisi otomatis dari SNPMB (jumlah siswa jurusanmu). Tidak bisa diubah.")
     status_el = d3.selectbox("Status eligible sekolah", ["Sudah ada (sampai semester 4)", "Belum ada"])
     peringkat = d4.number_input("Peringkat eligible", 1, 100000, value=None,
                                 help="Jika belum ada, isi perkiraan.", placeholder="mis. 12")
@@ -261,9 +280,11 @@ def halaman_daftar():
             salah.append("Nomor WhatsApp tidak valid.")
         if bukti is None:
             salah.append("Bukti wajib diunggah.")
-        if rapor is None or siswa is None or peringkat is None:
-            salah.append("Nilai rapor, banyak siswa, dan peringkat eligible wajib diisi.")
-        elif peringkat > siswa:
+        if sk is None or not siswa_sk:
+            salah.append("Cari sekolah dengan NPSN dulu agar jumlah siswa terisi (dan pilih jurusan bila ada).")
+        elif rapor is None or peringkat is None:
+            salah.append("Nilai rapor dan peringkat eligible wajib diisi.")
+        elif peringkat > siswa_sk:
             salah.append("Peringkat tidak boleh lebih besar dari banyak siswa.")
         for i, p in enumerate(pilihan, 1):
             if any(v is None for v in p["nilai"]) or p["alumni_ptn"] is None or p["alumni_jur"] is None:
@@ -275,9 +296,10 @@ def halaman_daftar():
                 st.error(s)
         else:
             pid = simpan({"email": email.strip(), "nama": nama.strip(), "wa": wa_bersih, "paket": paket,
-                          "rapor": float(rapor), "jumlah_siswa": int(siswa), "status_eligible": status_el,
+                          "rapor": float(rapor), "jumlah_siswa": int(siswa_sk), "status_eligible": status_el,
                           "peringkat": int(peringkat), "npsn": (sk or {}).get("npsn"),
-                          "nama_sekolah": (sk or {}).get("nama"), "kuota_eligible": (sk or {}).get("kuota")}, pilihan, bukti)
+                          "nama_sekolah": (sk or {}).get("nama"), "kuota_eligible": kuota_sk,
+                          "jurusan_sekolah": jurusan}, pilihan, bukti)
             st.session_state["terkirim"] = pid
             st.success(f"Pendaftaran terkirim (No. {pid}). Terima kasih! Gabung grup WhatsApp di bawah untuk info selanjutnya.")
     if st.session_state.get("terkirim"):
@@ -288,7 +310,7 @@ WIB = ZoneInfo("Asia/Jakarta")   # waktu pendaftaran dicatat dalam WIB
 
 REKAP_SQL = """
 SELECT p.id AS pendaftar_id, p.waktu, p.nama, p.email, p.wa, p.paket, p.status,
-       p.npsn, p.nama_sekolah, p.kuota_eligible, p.rapor, p.jumlah_siswa, p.status_eligible, p.peringkat, p.bukti,
+       p.npsn, p.nama_sekolah, p.jurusan_sekolah, p.kuota_eligible, p.rapor, p.jumlah_siswa, p.status_eligible, p.peringkat, p.bukti,
        l.urutan, l.ptn, l.prodi, l.jenjang, l.mapel1, l.nilai1, l.mapel2, l.nilai2, l.mapel3, l.nilai3,
        l.alumni_ptn, l.alumni_jurusan, l.keketatan_prodi, l.keketatan_kampus
 FROM pendaftar p LEFT JOIN pilihan l ON l.pendaftar_id = p.id
