@@ -37,9 +37,11 @@ LINK_TIKTOK = "https://www.tiktok.com/@jajaaa226?_r=1&_t=ZS-9BxsmI1aATt"
 KET_TEMPLATE = f"Jika belum menghitung, bisa menggunakan [template ini]({LINK_TEMPLATE})."
 LINK_GRUP = "https://chat.whatsapp.com/DcEPo4kB6fkFysqqwxJbW2?s=cl&p=a&iam=2"
 GRATIS = "Gratis Bersyarat (Paket 10k)"
-SYARAT_GRATIS = (f"Syarat paket gratis: (1) follow [Instagram]({LINK_IG}) dan [TikTok]({LINK_TIKTOK}), "
-                 f"(2) tag 3 teman di komentar [postingan Instagram ini]({LINK_POST}), (3) repost [postingan Instagram ini]({LINK_POST}). "
-                 f"Unggah tangkapan layar sebagai bukti (foto, maksimal {MAKS_BERKAS} berkas).")
+SYARAT_GRATIS = ("Syarat paket gratis (unggah satu foto/tangkapan layar untuk tiap syarat): "
+                 f"(1) follow [Instagram]({LINK_IG}), (2) follow [TikTok]({LINK_TIKTOK}), "
+                 f"(3) komen dan tag 3 teman kamu di [postingan ini]({LINK_POST}).")
+SYARAT_LABEL = [("ig", "1. Bukti follow Instagram"), ("tiktok", "2. Bukti follow TikTok"),
+                ("komentar", "3. Bukti komen dan tag 3 teman di postingan Instagram")]
 MAPEL_COLS = ["Mapel Pendukung 1", "Mapel Pendukung 2", "Mapel Pendukung 3"]
 
 
@@ -142,8 +144,8 @@ def blok_prodi(n, kampus, prodi):
 def simpan(data, pilihan, bukti):
     UPLOADS.mkdir(exist_ok=True)
     nama = []
-    for i, b in enumerate(bukti or [], 1):
-        f = f"{datetime.now(WIB):%Y%m%d%H%M%S}_{i}_{re.sub(r'[^A-Za-z0-9._-]', '_', b.name)}"
+    for i, (lab, b) in enumerate(bukti or [], 1):
+        f = f"{datetime.now(WIB):%Y%m%d%H%M%S}_{i}_{lab}_{re.sub(r'[^A-Za-z0-9._-]', '_', b.name)}"
         (UPLOADS / f).write_bytes(b.getbuffer())
         nama.append(f)
     nama_file = "|".join(nama)   # beberapa berkas dipisah tanda |
@@ -221,12 +223,25 @@ def halaman_daftar():
                     "1. Buka aplikasi e-wallet atau mobile banking, lalu pilih **Scan/QRIS**.\n"
                     "2. Scan kode di samping dan masukkan nominal sesuai paket.\n"
                     "3. Simpan tangkapan layar bukti pembayaran, lalu unggah di kolom bawah.")
-    bukti = st.file_uploader("Bukti syarat paket gratis" if paket == GRATIS else "Bukti pembayaran",
-                             type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True,
-                             help=f"Wajib berupa foto/tangkapan layar (PNG, JPG, JPEG, WEBP). Maksimal {MAKS_BERKAS} foto.")
-    st.caption(f"Unggah foto atau tangkapan layar (bukan PDF), maksimal {MAKS_BERKAS} foto.")
-    if len(bukti) > MAKS_BERKAS:
-        st.error(f"Maksimal {MAKS_BERKAS} foto. Hapus {len(bukti) - MAKS_BERKAS} foto agar bisa mengirim.")
+    TIPE_FOTO = ["png", "jpg", "jpeg", "webp"]
+    if paket == GRATIS:
+        bukti = []
+        kosong = []
+        for kode, label in SYARAT_LABEL:
+            f = st.file_uploader(label, type=TIPE_FOTO, accept_multiple_files=False, key=f"syarat_{kode}",
+                                 help="Wajib berupa foto/tangkapan layar (PNG, JPG, JPEG, WEBP).")
+            if f is None:
+                kosong.append(label)
+            else:
+                bukti.append((kode, f))
+    else:
+        kosong = []
+        fs = st.file_uploader("Bukti pembayaran", type=TIPE_FOTO, accept_multiple_files=True,
+                              help=f"Wajib berupa foto/tangkapan layar (PNG, JPG, JPEG, WEBP). Maksimal {MAKS_BERKAS} foto.")
+        st.caption(f"Unggah foto atau tangkapan layar (bukan PDF), maksimal {MAKS_BERKAS} foto.")
+        if len(fs) > MAKS_BERKAS:
+            st.error(f"Maksimal {MAKS_BERKAS} foto. Hapus {len(fs) - MAKS_BERKAS} foto agar bisa mengirim.")
+        bukti = [("bayar", f) for f in fs]
 
     st.subheader("Data sekolah")
     n1, n2 = st.columns([3, 1])
@@ -286,7 +301,9 @@ def halaman_daftar():
             salah.append("Nama wajib diisi.")
         if len(wa_bersih) < 9:
             salah.append("Nomor WhatsApp tidak valid.")
-        if not bukti:
+        if paket == GRATIS and kosong:
+            salah.append("Semua bukti syarat wajib diunggah. Belum diisi: " + "; ".join(kosong) + ".")
+        elif not bukti:
             salah.append("Bukti wajib diunggah (minimal 1 foto).")
         elif len(bukti) > MAKS_BERKAS:
             salah.append(f"Bukti maksimal {MAKS_BERKAS} foto.")
