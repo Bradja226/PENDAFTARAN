@@ -31,13 +31,15 @@ PAKET = {
 }
 LINK_TEMPLATE = "https://docs.google.com/spreadsheets/d/1-Y03kdq5HnNuDlo3nREDBIBJsATiOEu9zAmiyq1bdZ0/edit?usp=sharing"
 LINK_IG = "https://www.instagram.com/bradjaputra.j"
+LINK_POST = "https://www.instagram.com/p/Dgoe4B0BSzY/?dmpr=MTI1a3FlMHZic2pwcw=="
+MAKS_BERKAS = 5
 LINK_TIKTOK = "https://www.tiktok.com/@jajaaa226?_r=1&_t=ZS-9BxsmI1aATt"
 KET_TEMPLATE = f"Jika belum menghitung, bisa menggunakan [template ini]({LINK_TEMPLATE})."
 LINK_GRUP = "https://chat.whatsapp.com/DcEPo4kB6fkFysqqwxJbW2?s=cl&p=a&iam=2"
 GRATIS = "Gratis Bersyarat (Paket 10k)"
 SYARAT_GRATIS = (f"Syarat paket gratis: (1) follow [Instagram]({LINK_IG}) dan [TikTok]({LINK_TIKTOK}), "
-                 "(2) tag 3 teman di komentar postingan Instagram, (3) repost postingan Instagram. "
-                 "Unggah satu tangkapan layar sebagai bukti.")
+                 f"(2) tag 3 teman di komentar [postingan Instagram ini]({LINK_POST}), (3) repost [postingan Instagram ini]({LINK_POST}). "
+                 f"Unggah tangkapan layar sebagai bukti (foto, maksimal {MAKS_BERKAS} berkas).")
 MAPEL_COLS = ["Mapel Pendukung 1", "Mapel Pendukung 2", "Mapel Pendukung 3"]
 
 
@@ -139,10 +141,12 @@ def blok_prodi(n, kampus, prodi):
 
 def simpan(data, pilihan, bukti):
     UPLOADS.mkdir(exist_ok=True)
-    nama_file = ""
-    if bukti is not None:
-        nama_file = f"{datetime.now(WIB):%Y%m%d%H%M%S}_{re.sub(r'[^A-Za-z0-9._-]', '_', bukti.name)}"
-        (UPLOADS / nama_file).write_bytes(bukti.getbuffer())
+    nama = []
+    for i, b in enumerate(bukti or [], 1):
+        f = f"{datetime.now(WIB):%Y%m%d%H%M%S}_{i}_{re.sub(r'[^A-Za-z0-9._-]', '_', b.name)}"
+        (UPLOADS / f).write_bytes(b.getbuffer())
+        nama.append(f)
+    nama_file = "|".join(nama)   # beberapa berkas dipisah tanda |
     with db() as con:
         cur = con.execute("""INSERT INTO pendaftar(waktu,email,nama,wa,paket,bukti,rapor,jumlah_siswa,status_eligible,peringkat,
             npsn,nama_sekolah,kuota_eligible,jurusan_sekolah) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
@@ -218,7 +222,11 @@ def halaman_daftar():
                     "2. Scan kode di samping dan masukkan nominal sesuai paket.\n"
                     "3. Simpan tangkapan layar bukti pembayaran, lalu unggah di kolom bawah.")
     bukti = st.file_uploader("Bukti syarat paket gratis" if paket == GRATIS else "Bukti pembayaran",
-                             type=["png", "jpg", "jpeg", "pdf"], accept_multiple_files=False)
+                             type=["png", "jpg", "jpeg", "webp"], accept_multiple_files=True,
+                             help=f"Wajib berupa foto/tangkapan layar (PNG, JPG, JPEG, WEBP). Maksimal {MAKS_BERKAS} foto.")
+    st.caption(f"Unggah foto atau tangkapan layar (bukan PDF), maksimal {MAKS_BERKAS} foto.")
+    if len(bukti) > MAKS_BERKAS:
+        st.error(f"Maksimal {MAKS_BERKAS} foto. Hapus {len(bukti) - MAKS_BERKAS} foto agar bisa mengirim.")
 
     st.subheader("Data sekolah")
     n1, n2 = st.columns([3, 1])
@@ -278,8 +286,10 @@ def halaman_daftar():
             salah.append("Nama wajib diisi.")
         if len(wa_bersih) < 9:
             salah.append("Nomor WhatsApp tidak valid.")
-        if bukti is None:
-            salah.append("Bukti wajib diunggah.")
+        if not bukti:
+            salah.append("Bukti wajib diunggah (minimal 1 foto).")
+        elif len(bukti) > MAKS_BERKAS:
+            salah.append(f"Bukti maksimal {MAKS_BERKAS} foto.")
         if sk is None or not siswa_sk:
             salah.append("Cari sekolah dengan NPSN dulu agar jumlah siswa terisi (dan pilih jurusan bila ada).")
         elif rapor is None or peringkat is None:
@@ -381,12 +391,14 @@ def halaman_admin():
     if len(daftar):
         pid = st.selectbox("Lihat bukti pendaftar No.", daftar["pendaftar_id"])
         f = daftar.loc[daftar["pendaftar_id"] == pid, "bukti"].iloc[0]
-        p = UPLOADS / f if f else None
-        if p and p.exists():
-            if p.suffix.lower() == ".pdf":
-                st.download_button("Unduh bukti (PDF)", p.read_bytes(), p.name)
+        for nama_f in [x for x in str(f or "").split("|") if x]:
+            p = UPLOADS / nama_f
+            if not p.exists():
+                st.caption(f"{nama_f} (berkas tidak ditemukan)")
+            elif p.suffix.lower() == ".pdf":
+                st.download_button(f"Unduh {p.name}", p.read_bytes(), p.name, key=f"dl_{pid}_{nama_f}")
             else:
-                st.image(str(p))
+                st.image(str(p), caption=p.name)
 
 
 def main():
