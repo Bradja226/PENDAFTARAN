@@ -31,7 +31,7 @@ PAKET = {
 }
 LINK_TEMPLATE = "https://docs.google.com/spreadsheets/d/1-Y03kdq5HnNuDlo3nREDBIBJsATiOEu9zAmiyq1bdZ0/edit?usp=sharing"
 LINK_IG = "https://www.instagram.com/bradjaputra.j"
-LINK_POST = "https://www.instagram.com/p/Dgoe4B0BSzY/?dmpr=MTI1a3FlMHZic2pwcw=="
+LINK_POST = "https://www.instagram.com/p/Dhj4QXQj9Dn/?gwpx=MTNyOWluN2s1MnM3eA=="
 MAKS_BERKAS = 5
 LINK_TIKTOK = "https://www.tiktok.com/@jajaaa226?_r=1&_t=ZS-9BxsmI1aATt"
 KET_TEMPLATE = f"Jika belum menghitung, bisa menggunakan [template ini]({LINK_TEMPLATE})."
