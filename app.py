@@ -282,7 +282,7 @@ def halaman_daftar():
     rapor = d1.number_input("Nilai rata-rata rapor", 0.0, 100.0, value=None, step=0.01, placeholder="mis. 86.5")
     siswa = d2.number_input("Banyak siswa sekolah", 0, 100000, value=siswa_sk, disabled=True,
                             placeholder="Cari NPSN dulu", help="Terisi otomatis dari SNPMB (jumlah siswa jurusanmu). Tidak bisa diubah.")
-    status_el = d3.selectbox("Status eligible sekolah", ["Sudah ada (sampai semester 4)", "Belum ada"])
+    status_el = d3.selectbox("Status eligible sekolah", ["Sudah ada", "Belum ada"])
     peringkat = d4.number_input("Peringkat eligible", 1, 100000, value=None,
                                 help="Jika belum ada, isi perkiraan.", placeholder="mis. 12")
     st.caption("Nilai rata-rata rapor: "+KET_TEMPLATE)
