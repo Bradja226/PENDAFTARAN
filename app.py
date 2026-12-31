@@ -39,9 +39,11 @@ LINK_GRUP = "https://chat.whatsapp.com/DcEPo4kB6fkFysqqwxJbW2?s=cl&p=a&iam=2"
 GRATIS = "Gratis Bersyarat (Paket 10k)"
 SYARAT_GRATIS = ("Syarat paket gratis (unggah satu foto/tangkapan layar untuk tiap syarat): "
                  f"(1) follow [Instagram]({LINK_IG}), (2) follow [TikTok]({LINK_TIKTOK}), "
-                 f"(3) komen dan tag 3 teman kamu di [postingan ini]({LINK_POST}).")
+                 f"(3) komen dan tag 3 teman kamu di [postingan ini]({LINK_POST}), "
+                 f"(4) bagikan [postingan ini]({LINK_POST}) ke Instagram Story kamu.")
 SYARAT_LABEL = [("ig", "1. Bukti follow Instagram"), ("tiktok", "2. Bukti follow TikTok"),
-                ("komentar", "3. Bukti komen dan tag 3 teman di postingan Instagram")]
+                ("komentar", "3. Bukti komen dan tag 3 teman di postingan Instagram"),
+                ("story", "4. Bukti share postingan ke Instagram Story")]
 MAPEL_COLS = ["Mapel Pendukung 1", "Mapel Pendukung 2", "Mapel Pendukung 3"]
 
 
