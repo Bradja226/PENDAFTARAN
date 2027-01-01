@@ -217,6 +217,8 @@ def halaman_daftar():
                 "Isi 3 pilihan awal di bawah, request berikutnya bisa disampaikan setelahnya.")
     if paket == GRATIS:
         st.info(SYARAT_GRATIS)
+        st.warning("⚠️ **Pengingat:** setiap syarat akan **diperiksa satu per satu**. Kalau ada syarat yang tidak dilaksanakan "
+                   "sesuai ketentuan, datamu **tidak akan dirasionalisasi**. Pastikan keempat bukti jelas dan benar sebelum mengirim.")
     else:
         nominal = paket.split(":")[0]
         q1, q2 = st.columns([1, 2])
@@ -282,7 +284,7 @@ def halaman_daftar():
     rapor = d1.number_input("Nilai rata-rata rapor", 0.0, 100.0, value=None, step=0.01, placeholder="mis. 86.5")
     siswa = d2.number_input("Banyak siswa sekolah", 0, 100000, value=siswa_sk, disabled=True,
                             placeholder="Cari NPSN dulu", help="Terisi otomatis dari SNPMB (jumlah siswa jurusanmu). Tidak bisa diubah.")
-    status_el = d3.selectbox("Status eligible sekolah", ["Sudah ada", "Belum ada"])
+    status_el = d3.selectbox("Status eligible sekolah", ["Sudah ada (sampai semester 4)", "Belum ada"])
     peringkat = d4.number_input("Peringkat eligible", 1, 100000, value=None,
                                 help="Jika belum ada, isi perkiraan.", placeholder="mis. 12")
     st.caption("Nilai rata-rata rapor: "+KET_TEMPLATE)
@@ -294,6 +296,8 @@ def halaman_daftar():
         with kolom[i]:
             pilihan.append(blok_prodi(i + 1, kampus, prodi))
 
+    if paket == GRATIS:
+        st.caption("⚠️ Syarat diperiksa satu per satu. Syarat yang tidak dilaksanakan sesuai ketentuan = tidak dirasionalisasi.")
     if st.button("Kirim pendaftaran", type="primary"):
         wa_bersih = "".join(ch for ch in wa if ch.isdigit())
         salah = []
